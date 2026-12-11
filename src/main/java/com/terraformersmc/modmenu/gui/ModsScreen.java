@@ -541,7 +541,9 @@ public class ModsScreen extends Screen {
 	@Override
 	public void onClose() {
 		this.modList.close();
-		minecraft.getTextureManager().release(bannerData.sprite());
+		if (bannerData != null) {
+			minecraft.getTextureManager().release(bannerData.sprite());
+		}
 		this.minecraft.gui.setScreen(this.previousScreen);
 	}
 
