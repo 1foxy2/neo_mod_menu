@@ -51,12 +51,23 @@ public class NeoforgeIconHandler {
 			}
 
 
-			final NativeImage image;
+			NativeImage image;
 			try (InputStream imageStream = resource.get()) {
 				image = NativeImage.read(imageStream);
 			} catch (IOException e) {
 				LOGGER.warn("Failed to load {} resource {} for mod ID {}", type, imageResource, mod.getId());
-				return null;
+				if (unknown) {
+					return null;
+				}
+				unknown = true;
+				IoSupplier<InputStream> fallback = (mod instanceof NeoforgeDummyParentMod ? UNKNOWN_PARENT : UNKNOWN)
+						.get(Minecraft.getInstance().getResourceManager());
+				try (InputStream imageStream = fallback.get()) {
+					image = NativeImage.read(imageStream);
+				} catch (IOException fallbackException) {
+					LOGGER.warn("Failed to load fallback {} resource for mod ID {}", type, mod.getId(), fallbackException);
+					return null;
+				}
 			}
 
 			final TextureManager textureManager = Minecraft.getInstance().getTextureManager();
