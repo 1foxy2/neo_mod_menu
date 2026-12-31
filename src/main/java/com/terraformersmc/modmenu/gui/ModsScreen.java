@@ -64,7 +64,7 @@ public class ModsScreen extends Screen {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Better ModList | ModsScreen");
 	private final Screen previousScreen;
 	private ModListEntry selected;
-	private ImageData bannerData;
+	private @Nullable ImageData bannerData;
 	private ModBadgeRenderer modBadgeRenderer;
 	private double scrollPercent = 0;
 	private boolean keepFilterOptionsShown = false;
@@ -328,12 +328,12 @@ public class ModsScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-		return super.keyPressed(event) || this.searchBox.keyPressed(event);
+		return super.keyPressed(event) || (this.searchBox != null && this.searchBox.keyPressed(event));
 	}
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		return this.searchBox.charTyped(event);
+		return this.searchBox != null && this.searchBox.charTyped(event);
 	}
 
 	@Override
@@ -418,11 +418,15 @@ public class ModsScreen extends Screen {
 			if (ModMenu.getConfig().ALWAYS_USE_SQUARE_ICON.get()) {
 				selectedEntry.renderIcon(guiGraphics, x, rightPaneY, 32, delta);
 			} else if (!selectedEntry.renderAnimatedIcon(guiGraphics, x, rightPaneY, 32, delta)) {
-				imageOffset = bannerData.width();
-				int imageHeight = bannerData.height();
-				guiGraphics.blit(RenderPipelines.GUI_TEXTURED, bannerData.sprite(), x, rightPaneY, 0.0F, 0.0F,
-						imageOffset, imageHeight,
-						imageOffset, imageHeight);
+				if (bannerData != null) {
+					imageOffset = bannerData.width();
+					int imageHeight = bannerData.height();
+					guiGraphics.blit(RenderPipelines.GUI_TEXTURED, bannerData.sprite(), x, rightPaneY, 0.0F, 0.0F,
+							imageOffset, imageHeight,
+							imageOffset, imageHeight);
+				} else {
+					selectedEntry.renderIcon(guiGraphics, x, rightPaneY, 32, delta);
+				}
 			}
 
 			imageOffset += 4;
@@ -540,8 +544,15 @@ public class ModsScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.modList.close();
-		minecraft.getTextureManager().release(bannerData.sprite());
+		if (this.modList != null) {
+			this.modList.close();
+		}
+		if (this.bannerData != null) {
+			if (!ModListEntry.UNKNOWN_ICON.equals(this.bannerData.sprite())) {
+				this.minecraft.getTextureManager().release(this.bannerData.sprite());
+			}
+			this.bannerData = null;
+		}
 		this.minecraft.gui.setScreen(this.previousScreen);
 	}
 
@@ -561,7 +572,10 @@ public class ModsScreen extends Screen {
 		}
 
 		if (bannerData != null) {
-			minecraft.getTextureManager().release(bannerData.sprite());
+			if (!ModListEntry.UNKNOWN_ICON.equals(bannerData.sprite())) {
+				minecraft.getTextureManager().release(bannerData.sprite());
+			}
+			bannerData = null;
 		}
 		this.selected = entry;
 		bannerData = selected.getBannerTexture(selected.getMod());

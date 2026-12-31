@@ -200,6 +200,9 @@ public class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> implem
 	}
 
 	public void renderIcon(GuiGraphicsExtractor guiGraphics, int x, int y, int iconSize, float partialTicks, ImageData iconData, int color) {
+		if (iconData == null) {
+			return;
+		}
 		if (iconData.height() == iconData.width()) {
 			guiGraphics.blit(
 					RenderPipelines.GUI_TEXTURED,
@@ -280,6 +283,9 @@ public class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> implem
 
 	public ImageData getBannerTexture(Mod mod) {
 		ImageData icon = NeoforgeIconHandler.createIcon(mod, displayInfo, false);
+		if (icon == null) {
+			return new ImageData(UNKNOWN_ICON, FULL_ICON_SIZE, FULL_ICON_SIZE, true);
+		}
 
 		float multiplier = 32f / icon.height();
 		return new ImageData(icon.sprite(),
@@ -289,6 +295,9 @@ public class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> implem
 
 	public ImageData getSquareIconTexture(Mod mod, ModDisplayInfo displayInfo) {
 		ImageData icon = NeoforgeIconHandler.createIcon(mod, displayInfo, true);
+		if (icon == null) {
+			return new ImageData(UNKNOWN_ICON, FULL_ICON_SIZE, FULL_ICON_SIZE, true);
+		}
 		if (icon.width() == icon.height()) {
 			return icon;
 		} else {
@@ -325,7 +334,9 @@ public class ModListEntry extends ObjectSelectionList.Entry<ModListEntry> implem
 
 	@Override
 	public void close() {
-		list.getParent().getMinecraft().getTextureManager().release(iconData.sprite());
+		if (iconData != null && !UNKNOWN_ICON.equals(iconData.sprite())) {
+			list.getParent().getMinecraft().getTextureManager().release(iconData.sprite());
+		}
 	}
 
 	public List<ImageData> getAnimatedIcons() {

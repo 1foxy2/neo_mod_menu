@@ -9,8 +9,10 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.neoforge.client.gui.modlist.ImageResource;
 import net.neoforged.neoforge.client.gui.modlist.ModDisplayInfo;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,39 +31,55 @@ public class NeoforgeIconHandler {
 			Identifier.fromNamespaceAndPath(ModMenu.NAMESPACE, "unknown_parent.png"));
 
 
-	public static ImageData createIcon(Mod mod, ModDisplayInfo displayInfo, boolean small) {
+	public static @Nullable ImageData createIcon(Mod mod, ModDisplayInfo displayInfo, boolean small) {
+		ImageResource imageResource;
+		if (NeoforgeIconHandler.modResourceIconCache.containsKey(mod.getId())) {
+			imageResource = NeoforgeIconHandler.modResourceIconCache.get(mod.getId());
+		} else {
+			imageResource = displayInfo != null ? (small ? displayInfo.icon() : displayInfo.banner()) : null;
+		}
+		String type = small ? "icon" : "banner";
+		ResourceManager resourceManager = Minecraft.getInstance().getResourceManager();
 
-			ImageResource imageResource;
-			if (NeoforgeIconHandler.modResourceIconCache.containsKey(mod.getId())) {
-				imageResource = NeoforgeIconHandler.modResourceIconCache.get(mod.getId());
-			} else {
-				imageResource = small ? displayInfo.icon() : displayInfo.banner();
-			}
-			String type = small ? "icon" : "banner";
-			IoSupplier<InputStream> resource = null;
-			if (imageResource != null) {
-				resource = imageResource.get(Minecraft.getInstance().getResourceManager());
-			}
-
-			boolean unknown = false;
-			if (resource == null) {
-				resource = (mod instanceof NeoforgeDummyParentMod ? UNKNOWN_PARENT : UNKNOWN)
-						.get(Minecraft.getInstance().getResourceManager());
-				unknown = true;
-			}
-
-
-			final NativeImage image;
-			try (InputStream imageStream = resource.get()) {
-				image = NativeImage.read(imageStream);
-			} catch (IOException e) {
-				LOGGER.warn("Failed to load {} resource {} for mod ID {}", type, imageResource, mod.getId());
+		NativeImage image = loadNativeImage(imageResource, resourceManager, type, mod.getId());
+		boolean unknown = false;
+		if (image == null) {
+			ImageResource fallback = mod instanceof NeoforgeDummyParentMod ? UNKNOWN_PARENT : UNKNOWN;
+			image = loadNativeImage(fallback, resourceManager, type, mod.getId());
+			if (image == null) {
 				return null;
 			}
+			unknown = true;
+		}
 
-			final TextureManager textureManager = Minecraft.getInstance().getTextureManager();
-			final Identifier sprite = Identifier.fromNamespaceAndPath(ModMenu.MOD_ID, "mod/" + type + "/" + mod.getId());
-			textureManager.register(sprite, new DynamicTexture(sprite::toString, image));
-			return new ImageData(sprite, image.getWidth(), image.getHeight(), unknown);
+		final TextureManager textureManager = Minecraft.getInstance().getTextureManager();
+		final Identifier sprite = Identifier.fromNamespaceAndPath(ModMenu.MOD_ID, "mod/" + type + "/" + mod.getId());
+		textureManager.register(sprite, new DynamicTexture(sprite::toString, image));
+		return new ImageData(sprite, image.getWidth(), image.getHeight(), unknown);
+	}
+
+	private static @Nullable NativeImage loadNativeImage(
+			@Nullable ImageResource imageResource,
+			@Nullable ResourceManager resourceManager,
+			String type,
+			String modId
+	) {
+		if (imageResource == null || resourceManager == null) {
+			return null;
+		}
+		IoSupplier<InputStream> resource = imageResource.get(resourceManager);
+		if (resource == null) {
+			return null;
+		}
+		try (InputStream imageStream = resource.get()) {
+			if (imageStream == null) {
+				LOGGER.warn("Failed to load {} resource {} for mod ID {}", type, imageResource, modId);
+				return null;
+			}
+			return NativeImage.read(imageStream);
+		} catch (IOException e) {
+			LOGGER.warn("Failed to load {} resource {} for mod ID {}", type, imageResource, modId, e);
+			return null;
+		}
 	}
 }
